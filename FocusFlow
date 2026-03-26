@@ -1,0 +1,510 @@
+"use client";
+
+import { useState, useEffect, useRef, useCallback } from "react";
+import {
+  Sparkles,
+  Check,
+  X,
+  Plus,
+  ChevronRight,
+  Circle,
+  Filter,
+  Layout,
+  Clock,
+  BarChart3,
+  ShieldCheck,
+  Trophy,
+} from "lucide-react";
+
+const FREE_TASK_LIMIT = 5;
+const PREMIUM_PRICE = "4,99 €";
+
+const AD_TEXTS = [
+  {
+    headline: "TaskMaster Pro",
+    sub: "Noch mehr Produktivität – 30 Tage gratis testen",
+    cta: "Jetzt starten →",
+  },
+  {
+    headline: "Notion Alternative",
+    sub: "Alles in einem Workspace. Kostenlos für Teams bis 5.",
+    cta: "Kostenlos testen →",
+  },
+  {
+    headline: "Zeit ist Geld",
+    sub: "Automatisiere deine Workflows mit Zapier.",
+    cta: "Mehr erfahren →",
+  },
+];
+
+const CATEGORIES = ["Arbeit", "Privat", "Sport", "Einkaufen", "Sonstiges"];
+const PRIORITIES = ["Niedrig", "Mittel", "Hoch"];
+
+const PRIORITY_COLORS = {
+  Niedrig: {
+    bg: "bg-[#e8f5e9]",
+    text: "text-[#2e7d32]",
+    border: "border-[#a5d6a7]",
+  },
+  Mittel: {
+    bg: "bg-[#fff8e1]",
+    text: "text-[#f57f17]",
+    border: "border-[#ffe082]",
+  },
+  Hoch: {
+    bg: "bg-[#fce4ec]",
+    text: "text-[#c62828]",
+    border: "border-[#ef9a9a]",
+  },
+};
+
+export default function FocusFlow() {
+  const [tasks, setTasks] = useState([]);
+  const [isPremium, setIsPremium] = useState(false);
+  const [showPaywall, setShowPaywall] = useState(false);
+  const [showUpgradeSuccess, setShowUpgradeSuccess] = useState(false);
+  const [input, setInput] = useState("");
+  const [category, setCategory] = useState("Arbeit");
+  const [priority, setPriority] = useState("Mittel");
+  const [filter, setFilter] = useState("Alle");
+  const [adIndex, setAdIndex] = useState(0);
+  const [adVisible, setAdVisible] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  const inputRef = useRef(null);
+
+  // Load data
+  useEffect(() => {
+    const savedTasks = localStorage.getItem("focusflow_tasks");
+    const savedPremium = localStorage.getItem("focusflow_premium");
+
+    if (savedTasks) {
+      try {
+        setTasks(JSON.parse(savedTasks));
+      } catch (e) {
+        console.error("Failed to parse tasks", e);
+      }
+    }
+
+    if (savedPremium) {
+      setIsPremium(JSON.parse(savedPremium));
+    }
+
+    setLoaded(true);
+  }, []);
+
+  // Persist data
+  useEffect(() => {
+    if (!loaded) return;
+    localStorage.setItem("focusflow_tasks", JSON.stringify(tasks));
+  }, [tasks, loaded]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    localStorage.setItem("focusflow_premium", JSON.stringify(isPremium));
+  }, [isPremium, loaded]);
+
+  // Ad rotation
+  useEffect(() => {
+    const iv = setInterval(
+      () => setAdIndex((i) => (i + 1) % AD_TEXTS.length),
+      6000,
+    );
+    return () => clearInterval(iv);
+  }, []);
+
+  const activeTasks = tasks.filter((t) => !t.done);
+  const doneTasks = tasks.filter((t) => t.done);
+
+  const displayTasks =
+    filter === "Alle"
+      ? tasks
+      : filter === "Erledigt"
+        ? doneTasks
+        : filter === "Offen"
+          ? activeTasks
+          : tasks.filter((t) => t.category === filter);
+
+  const addTask = useCallback(() => {
+    const trimmed = input.trim();
+    if (!trimmed) return;
+
+    if (!isPremium && activeTasks.length >= FREE_TASK_LIMIT) {
+      setShowPaywall(true);
+      return;
+    }
+
+    setTasks((prev) => [
+      {
+        id: Date.now(),
+        text: trimmed,
+        category,
+        priority,
+        done: false,
+        createdAt: new Date().toLocaleDateString("de-DE"),
+      },
+      ...prev,
+    ]);
+
+    setInput("");
+    inputRef.current?.focus();
+  }, [input, isPremium, activeTasks.length, category, priority]);
+
+  function toggleTask(id) {
+    setTasks((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
+    );
+  }
+
+  function deleteTask(id) {
+    setTasks((prev) => prev.filter((t) => t.id !== id));
+  }
+
+  function handleUpgrade() {
+    setIsPremium(true);
+    setShowPaywall(false);
+    setShowUpgradeSuccess(true);
+    setTimeout(() => setShowUpgradeSuccess(false), 3000);
+  }
+
+  const adSlot = AD_TEXTS[adIndex];
+
+  if (!loaded)
+    return (
+      <div className="min-h-screen bg-[#0d0f14] flex items-center justify-center font-dm-sans">
+        <div className="text-[#4b5563] animate-pulse">Lade FocusFlow...</div>
+      </div>
+    );
+
+  return (
+    <div className="min-h-screen bg-[#0d0f14] text-[#e8e8e8] font-dm-sans pb-20">
+      {/* Toast */}
+      {showUpgradeSuccess && (
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#6c8bff] to-[#a855f7] text-white px-6 py-3 rounded-xl font-bold shadow-lg z-[200] animate-bounce flex items-center gap-2">
+          <Sparkles size={18} />✦ Willkommen bei FocusFlow Premium!
+        </div>
+      )}
+
+      {/* Header */}
+      <header className="bg-[#13151c] border-b border-[#1e2130] px-6 py-5 sticky top-0 z-50">
+        <div className="max-w-3xl mx-auto flex justify-between items-center">
+          <div className="text-2xl font-bold tracking-tight">
+            Focus<span className="text-[#6c8bff]">Flow</span>
+          </div>
+          <button
+            onClick={() => !isPremium && setShowPaywall(true)}
+            className={`text-xs font-bold px-3 py-1.5 rounded-full border transition-all ${
+              isPremium
+                ? "bg-gradient-to-r from-[#6c8bff] to-[#a855f7] text-white border-transparent"
+                : "bg-[#1e2130] text-[#6c8bff] border-[#2d3150] hover:border-[#6c8bff]"
+            }`}
+          >
+            {isPremium ? "✦ PREMIUM" : "FREE · Upgrade"}
+          </button>
+        </div>
+        <div className="max-w-3xl mx-auto flex gap-5 mt-4 text-xs text-[#6b7280]">
+          <span>
+            <strong className="text-white">{activeTasks.length}</strong> offen
+          </span>
+          <span>
+            <strong className="text-white">{doneTasks.length}</strong> erledigt
+          </span>
+          <span>
+            <strong className="text-white">{tasks.length}</strong> gesamt
+          </span>
+        </div>
+      </header>
+
+      <main className="max-w-3xl mx-auto px-6 py-8">
+        {/* Input Area */}
+        <section className="bg-[#13151c] border border-[#1e2130] rounded-2xl p-4 mb-6 shadow-xl">
+          <div className="flex gap-3 mb-4">
+            <input
+              ref={inputRef}
+              className="flex-1 bg-[#0d0f14] border border-[#2d3150] rounded-xl px-4 py-2.5 text-sm focus:border-[#6c8bff] focus:ring-1 focus:ring-[#6c8bff] outline-none transition-all placeholder:text-[#374151]"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && addTask()}
+              placeholder="Neue Aufgabe hinzufügen..."
+            />
+            <button
+              onClick={addTask}
+              className="bg-[#6c8bff] hover:bg-[#5a76e0] text-white font-bold px-6 py-2.5 rounded-xl flex items-center gap-2 transition-all active:scale-95 whitespace-nowrap"
+            >
+              <Plus size={18} />
+              Hinzufügen
+            </button>
+          </div>
+          <div className="flex gap-2">
+            <select
+              className="flex-1 bg-[#0d0f14] border border-[#2d3150] rounded-lg px-3 py-2 text-xs text-[#a0a8c0] outline-none cursor-pointer"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+            >
+              {CATEGORIES.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <select
+              className="flex-1 bg-[#0d0f14] border border-[#2d3150] rounded-lg px-3 py-2 text-xs text-[#a0a8c0] outline-none cursor-pointer"
+              value={priority}
+              onChange={(e) => setPriority(e.target.value)}
+            >
+              {PRIORITIES.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </div>
+        </section>
+
+        {/* Free Tier Progress */}
+        {!isPremium && (
+          <section className="bg-[#0d0f14] border border-[#1e2130] rounded-xl p-4 mb-6 flex items-center gap-4 shadow-inner">
+            <span className="text-xs text-[#6b7280] font-medium whitespace-nowrap">
+              {activeTasks.length}/{FREE_TASK_LIMIT} Tasks
+            </span>
+            <div className="flex-1 h-2 bg-[#1e2130] rounded-full overflow-hidden">
+              <div
+                className={`h-full transition-all duration-500 rounded-full ${
+                  activeTasks.length >= FREE_TASK_LIMIT
+                    ? "bg-[#ef4444]"
+                    : "bg-[#6c8bff]"
+                }`}
+                style={{
+                  width: `${Math.min((activeTasks.length / FREE_TASK_LIMIT) * 100, 100)}%`,
+                }}
+              />
+            </div>
+            <button
+              onClick={() => setShowPaywall(true)}
+              className="text-xs text-[#6c8bff] font-bold flex items-center gap-1 hover:underline"
+            >
+              Upgrade <ChevronRight size={14} />
+            </button>
+          </section>
+        )}
+
+        {/* Filters */}
+        <div className="flex gap-2 flex-wrap mb-8">
+          {["Alle", "Offen", "Erledigt", ...CATEGORIES].map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={`text-xs px-4 py-1.5 rounded-full border transition-all ${
+                filter === f
+                  ? "bg-[#6c8bff] text-white border-transparent shadow-lg shadow-[#6c8bff]/20"
+                  : "bg-[#13151c] text-[#6b7280] border-[#1e2130] hover:border-[#6c8bff]"
+              }`}
+            >
+              {f}
+            </button>
+          ))}
+        </div>
+
+        {/* Task List */}
+        {displayTasks.length === 0 ? (
+          <div className="text-center py-20 text-[#4b5563]">
+            <Circle size={48} className="mx-auto mb-4 opacity-20" />
+            <p className="text-sm font-medium">Keine Aufgaben gefunden.</p>
+          </div>
+        ) : (
+          <div className="space-y-8">
+            {displayTasks.filter((t) => !t.done).length > 0 && (
+              <div>
+                <h3 className="text-[10px] font-bold text-[#4b5563] tracking-[0.2em] uppercase mb-4 flex items-center gap-2">
+                  <Layout size={12} />
+                  Offen
+                </h3>
+                <div className="space-y-3">
+                  {displayTasks
+                    .filter((t) => !t.done)
+                    .map((task) => (
+                      <TaskCard
+                        key={task.id}
+                        task={task}
+                        onToggle={toggleTask}
+                        onDelete={deleteTask}
+                      />
+                    ))}
+                </div>
+              </div>
+            )}
+
+            {displayTasks.filter((t) => t.done).length > 0 && (
+              <div>
+                <h3 className="text-[10px] font-bold text-[#4b5563] tracking-[0.2em] uppercase mb-4 flex items-center gap-2">
+                  <ShieldCheck size={12} />
+                  Erledigt
+                </h3>
+                <div className="space-y-3 opacity-60 grayscale-[0.5]">
+                  {displayTasks
+                    .filter((t) => t.done)
+                    .map((task) => (
+                      <TaskCard
+                        key={task.id}
+                        task={task}
+                        onToggle={toggleTask}
+                        onDelete={deleteTask}
+                      />
+                    ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+
+      {/* Paywall Modal */}
+      {showPaywall && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-[100] p-6 animate-in fade-in duration-300">
+          <div className="bg-[#13151c] border border-[#1e2130] rounded-[2.5rem] p-8 max-w-sm w-full text-center shadow-2xl animate-in zoom-in-95 duration-300">
+            <div className="w-16 h-16 bg-gradient-to-br from-[#6c8bff] to-[#a855f7] rounded-2xl mx-auto mb-6 flex items-center justify-center text-3xl shadow-lg shadow-[#6c8bff]/40 animate-pulse">
+              <Sparkles className="text-white" />
+            </div>
+            <h2 className="text-2xl font-bold text-white mb-2 tracking-tight">
+              FocusFlow Premium
+            </h2>
+            <p className="text-sm text-[#6b7280] mb-8 leading-relaxed">
+              Du hast das Limit von {FREE_TASK_LIMIT} aktiven Tasks erreicht.
+              <br />
+              Upgrade für nur{" "}
+              <span className="text-white font-bold">
+                {PREMIUM_PRICE}/Monat
+              </span>
+              .
+            </p>
+
+            <div className="bg-[#0d0f14] rounded-2xl p-5 mb-8 text-left space-y-3 border border-[#1e2130]">
+              {[
+                { icon: <Plus size={14} />, text: "Unbegrenzte Aufgaben" },
+                { icon: <X size={14} />, text: "Keine Werbung" },
+                {
+                  icon: <Filter size={14} />,
+                  text: "Erweiterte Filter & Prioritäten",
+                },
+                { icon: <BarChart3 size={14} />, text: "Aufgaben-Statistiken" },
+                { icon: <Trophy size={14} />, text: "Premium Support" },
+              ].map((f, i) => (
+                <div
+                  key={i}
+                  className="text-sm text-[#a0a8c0] flex items-center gap-3"
+                >
+                  <span className="text-[#6c8bff] bg-[#6c8bff]/10 p-1 rounded-md">
+                    {f.icon}
+                  </span>
+                  {f.text}
+                </div>
+              ))}
+            </div>
+
+            <button
+              onClick={handleUpgrade}
+              className="w-full bg-gradient-to-r from-[#6c8bff] to-[#a855f7] hover:from-[#5a76e0] hover:to-[#9333ea] text-white font-bold py-4 rounded-2xl mb-4 transition-all active:scale-[0.98] shadow-lg shadow-[#6c8bff]/20"
+            >
+              Jetzt upgraden – {PREMIUM_PRICE}/Monat
+            </button>
+            <button
+              onClick={() => setShowPaywall(false)}
+              className="text-xs text-[#4b5563] font-medium hover:text-[#6b7280] transition-colors"
+            >
+              Vielleicht später
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Ad Banner */}
+      {!isPremium && adVisible && (
+        <div className="fixed bottom-0 left-0 right-0 bg-[#13151c] border-t border-[#1e2130] p-4 flex items-center gap-4 z-50 animate-in slide-in-from-bottom duration-500">
+          <span className="text-[9px] font-bold text-[#374151] border border-[#1e2130] rounded px-1.5 py-0.5 tracking-wider">
+            AD
+          </span>
+          <div className="flex-1 min-w-0">
+            <div className="text-sm font-bold text-[#e8e8e8] truncate">
+              {adSlot.headline}
+            </div>
+            <div className="text-[11px] text-[#6b7280] truncate">
+              {adSlot.sub}
+            </div>
+          </div>
+          <button className="text-xs text-[#6c8bff] font-bold whitespace-nowrap px-2">
+            {adSlot.cta}
+          </button>
+          <button
+            onClick={() => setAdVisible(false)}
+            className="text-[#374151] hover:text-[#e8e8e8] transition-colors"
+          >
+            <X size={18} />
+          </button>
+        </div>
+      )}
+
+      <style jsx global>{`
+        @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap');
+        
+        .font-dm-sans {
+          font-family: 'DM Sans', sans-serif;
+        }
+
+        @keyframes bounce {
+          0%, 100% { transform: translate(-50%, 0); }
+          50% { transform: translate(-50%, -10px); }
+        }
+        .animate-bounce {
+          animation: bounce 2s infinite ease-in-out;
+        }
+      `}</style>
+    </div>
+  );
+}
+
+function TaskCard({ task, onToggle, onDelete }) {
+  const pc = PRIORITY_COLORS[task.priority] || PRIORITY_COLORS["Mittel"];
+
+  return (
+    <div
+      className={`group bg-[#13151c] border border-[#1e2130] rounded-2xl p-4 flex items-center gap-4 transition-all hover:border-[#2d3150] shadow-sm ${task.done ? "bg-[#0d0f14]" : ""}`}
+    >
+      <button
+        onClick={() => onToggle(task.id)}
+        className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all ${
+          task.done
+            ? "bg-[#6c8bff] border-transparent"
+            : "border-[#2d3150] hover:border-[#6c8bff]"
+        }`}
+      >
+        {task.done && (
+          <Check size={14} className="text-white" strokeWidth={4} />
+        )}
+      </button>
+
+      <div className="flex-1 min-w-0">
+        <p
+          className={`text-sm font-medium transition-all ${task.done ? "text-[#4b5563] line-through" : "text-[#e8e8e8]"}`}
+        >
+          {task.text}
+        </p>
+        <div className="flex items-center gap-2 mt-2">
+          <span
+            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${pc.bg} ${pc.text} border ${pc.border}`}
+          >
+            {task.priority}
+          </span>
+          <span className="text-[10px] font-bold text-[#6b7280] bg-[#1e2130] px-2 py-0.5 rounded-full border border-[#2d3150]">
+            {task.category}
+          </span>
+          <div className="flex items-center gap-1 text-[10px] text-[#374151] font-medium ml-1">
+            <Clock size={10} />
+            {task.createdAt}
+          </div>
+        </div>
+      </div>
+
+      <button
+        onClick={() => onDelete(task.id)}
+        className="text-[#374151] hover:text-[#ef4444] p-1 rounded-lg hover:bg-[#ef4444]/10 transition-all opacity-0 group-hover:opacity-100"
+      >
+        <X size={18} />
+      </button>
+    </div>
+  );
+}
